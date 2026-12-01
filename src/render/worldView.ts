@@ -1,11 +1,16 @@
-import type { Simulation } from '../sim/simulation.ts';
+import { mainFrame, visibleCopies, worldToScreen, type Camera, type Point, type Size } from './camera.ts';
 import { drawBackground } from './canvas.ts';
+import type { SimulationView } from './simulationView.ts';
 
 /** Gene shown by the color of an entity: blue is its minimum, red its maximum. */
 const COLOR_GENE = 'foraging.speed';
 const COLOR_STEPS = 32;
-/** CSS pixels. */
-const DOT_RADIUS = 2.5;
+/** CSS pixels: dots stay visible from afar. */
+const MIN_DOT_RADIUS = 2.5;
+/** wu: dots grow with the zoom. */
+const DOT_RADIUS = 1.5;
+/** Laid over repetitions of the torus. */
+const REPETITION_SHADE = 'rgb(6 10 20 / 45%)';
 
 const PALETTE = Array.from({ length: COLOR_STEPS }, (_, i) => {
   const t = i / (COLOR_STEPS - 1);
@@ -13,21 +18,16 @@ const PALETTE = Array.from({ length: COLOR_STEPS }, (_, i) => {
   return `hsl(${220 + 140 * t} 95% 68%)`;
 });
 
-export interface Readout {
-  /** Mean duration of a recent tick, in ms. */
-  readonly tickTime: number;
-}
-
 /** Draws the simulation; never modifies it. */
 export class WorldView {
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly sim: Simulation;
+  private readonly sim: SimulationView;
   private readonly foodCanvas: OffscreenCanvas;
   private readonly foodContext: OffscreenCanvasRenderingContext2D;
   private readonly foodImage: ImageData;
   private readonly colorGene: number;
 
-  constructor(ctx: CanvasRenderingContext2D, sim: Simulation) {
+  constructor(ctx: CanvasRenderingContext2D, sim: SimulationView) {
     this.ctx = ctx;
     this.sim = sim;
     const { columns, rows } = sim.world;
@@ -39,20 +39,18 @@ export class WorldView {
     this.colorGene = sim.registry.genes.findIndex((gene) => gene.name === COLOR_GENE);
   }
 
-  draw(readout: Readout): void {
-    const { ctx } = this;
-    const { width: worldWidth, height: worldHeight } = this.sim.world;
-    const { width, height } = ctx.canvas;
+  /** `view` is in CSS pixels; `ratio` is the number of device pixels per CSS pixel. */
+  draw(camera: Camera, view: Size, ratio: number): void {
+    const { ctx, sim } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawBackground(ctx);
-    const scale = Math.min(width / worldWidth, height / worldHeight);
-    const left = (width - worldWidth * scale) / 2;
-    const top = (height - worldHeight * scale) / 2;
-    this.drawFood(left, top, scale);
-    this.drawEntities(left, top, scale);
-    this.drawReadout(readout);
+    const copies = visibleCopies(camera, view, sim.world);
+    this.drawFood(copies, camera, view, ratio);
+    this.drawEntities(copies, camera, view, ratio);
+    this.shadeRepetitions(camera, view, ratio);
   }
 
-  private drawFood(left: number, top: number, scale: number): void {
+  private drawFood(copies: readonly Point[], camera: Camera, view: Size, ratio: number): void {
     const { food } = this.sim.ledger;
     const { capacity } = this.sim.config.food;
     const pixels = this.foodImage.data;
@@ -66,23 +64,37 @@ export class WorldView {
     }
     this.foodContext.putImageData(this.foodImage, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
+
     const { width, height } = this.sim.world;
-    this.ctx.drawImage(this.foodCanvas, left, top, width * scale, height * scale);
+    for (const { x, y } of copies) {
+      // Both edges are rounded the same way in neighboring copies: no seam.
+      const start = worldToScreen(camera, view, { x: x * width, y: y * height });
+      const end = worldToScreen(camera, view, { x: (x + 1) * width, y: (y + 1) * height });
+      const left = Math.round(start.x * ratio);
+      const top = Math.round(start.y * ratio);
+      const right = Math.round(end.x * ratio);
+      const bottom = Math.round(end.y * ratio);
+      this.ctx.drawImage(this.foodCanvas, left, top, right - left, bottom - top);
+    }
   }
 
-  private drawEntities(left: number, top: number, scale: number): void {
-    const { ctx } = this;
-    const gene = this.sim.registry.genes[this.colorGene];
-    const radius = DOT_RADIUS * window.devicePixelRatio;
+  private drawEntities(copies: readonly Point[], camera: Camera, view: Size, ratio: number): void {
+    const { ctx, sim } = this;
+    const { width, height } = sim.world;
+    const gene = sim.registry.genes[this.colorGene];
+    const radius = Math.max(MIN_DOT_RADIUS, DOT_RADIUS * camera.scale);
     // One path per color: far fewer canvas calls than one per entity.
     const paths = PALETTE.map(() => new Path2D());
-    for (const entity of this.sim.entities) {
-      const t = gene ? (entity.genes[this.colorGene]! - gene.min) / (gene.max - gene.min) : 0;
-      const path = paths[Math.round(t * (COLOR_STEPS - 1))]!;
-      const x = left + entity.x * scale;
-      const y = top + entity.y * scale;
-      path.moveTo(x + radius, y);
-      path.arc(x, y, radius, 0, 2 * Math.PI);
+    // A dot near an edge may stick out of its copy: also look one copy further.
+    for (const copy of withNeighbors(copies)) {
+      for (const entity of sim.entities) {
+        const { x, y } = worldToScreen(camera, view, { x: entity.x + copy.x * width, y: entity.y + copy.y * height });
+        if (x < -radius || y < -radius || x > view.width + radius || y > view.height + radius) continue;
+        const t = gene ? (entity.genes[this.colorGene]! - gene.min) / (gene.max - gene.min) : 0;
+        const path = paths[Math.round(t * (COLOR_STEPS - 1))]!;
+        path.moveTo((x + radius) * ratio, y * ratio);
+        path.arc(x * ratio, y * ratio, radius * ratio, 0, 2 * Math.PI);
+      }
     }
     paths.forEach((path, i) => {
       ctx.fillStyle = PALETTE[i]!;
@@ -90,19 +102,30 @@ export class WorldView {
     });
   }
 
-  private drawReadout({ tickTime }: Readout): void {
-    const { ctx, sim } = this;
-    const ratio = window.devicePixelRatio;
-    const lines = [
-      `Tick ${sim.tick}`,
-      `Population ${sim.entities.length}`,
-      `Tick time ${tickTime.toFixed(2)} ms`,
+  /** Everything outside the main frame repeats something shown inside it. */
+  private shadeRepetitions(camera: Camera, view: Size, ratio: number): void {
+    const { ctx } = this;
+    const { x, y, width, height } = mainFrame(camera, view, this.sim.world);
+    const bands: readonly [number, number, number, number][] = [
+      [0, 0, view.width, y],
+      [0, y + height, view.width, y],
+      [0, y, x, height],
+      [x + width, y, x, height],
     ];
-    ctx.font = `${13 * ratio}px ui-monospace, Consolas, monospace`;
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgb(0 0 0 / 65%)';
-    ctx.fillRect(8 * ratio, 8 * ratio, 170 * ratio, 66 * ratio);
-    ctx.fillStyle = '#e8eef7';
-    lines.forEach((line, i) => ctx.fillText(line, 16 * ratio, (16 + 18 * i) * ratio));
+    ctx.fillStyle = REPETITION_SHADE;
+    for (const [left, top, bandWidth, bandHeight] of bands) {
+      ctx.fillRect(left * ratio, top * ratio, bandWidth * ratio, bandHeight * ratio);
+    }
   }
+}
+
+/** The copies plus those that surround them, each once. */
+function withNeighbors(copies: readonly Point[]): Point[] {
+  const xs = copies.map(({ x }) => x);
+  const ys = copies.map(({ y }) => y);
+  const result: Point[] = [];
+  for (let y = Math.min(...ys) - 1; y <= Math.max(...ys) + 1; y++) {
+    for (let x = Math.min(...xs) - 1; x <= Math.max(...xs) + 1; x++) result.push({ x, y });
+  }
+  return result;
 }

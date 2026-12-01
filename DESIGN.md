@@ -86,7 +86,7 @@ A new kind of intent or perception may have to be added once as a generic primit
 
 ## Tick and action choice [Step 2]
 
-1. Apply pending commands (from step 3).
+1. Apply pending commands (once interventions exist).
 2. The sun feeds the food cells.
 3. Freeze the state and rebuild the spatial grid.
 4. For each entity: compute perceptions, score available actions, choose one.
@@ -117,7 +117,7 @@ Only the ledger moves energy between accounts; capabilities cannot write it.
 | Parent | Child, with a share to heat | Birth |
 | Dead entity | Food cell, with a share to heat | Death |
 
-Invariant, tested at every tick: change in stored energy = sun in - heat out + interventions (zero until step 3). Nothing else creates energy. Population has no cap: energy limits it.
+Invariant, tested at every tick: change in stored energy = sun in - heat out + interventions (zero until they exist). Nothing else creates energy. Population has no cap: energy limits it.
 
 Death comes from empty reserves; aging leads there, as upkeep grows gradually with age.
 
@@ -132,13 +132,21 @@ Death comes from empty reserves; aging leads there, as upkeep grows gradually wi
 
 Entities are plain objects. One spatial grid is shared by all perceptions, and the perception radius is bounded, so cost grows with local density rather than with the square of the population. Step 2 measures and reports the tick time at 1,000 and 5,000 entities (tentative goal: 10 ms at 5,000).
 
+## Navigation, time and observation tools [Step 3]
+
+The navigation core (camera and time control) knows no observation tool. Pause and speed only change when ticks run, never what a tick does: at the same tick, the state is the same at any speed. When the computer cannot keep up, the delay is dropped and the actual speed is shown.
+
+Copies of the torus fill the view, so no edge is visible. Where the view is larger than the world, whatever repeats the centered map is slightly darkened.
+
+An observation tool is a standalone module in `src/ui/tools/` (`src/render/overlays/` for what it draws), registered in the tool manifest, as capabilities are. It has an id, a name, an on/off switch, a default state and an optional shortcut. It reads the simulation and never modifies it. Removing it from the manifest breaks nothing. `src/main.ts` is the only place where core and tools meet.
+
 ## Extension points [Later]
 
 | Topic | Principle | Extension point | Introduced |
 | --- | --- | --- | --- |
 | Event reactions | Damage, death, birth, meal...: capabilities react without knowing each other | Open list of event types; `hooks` in the contract | First capability that reacts |
 | Event modifiers | Contributions are added and multiplied before an event applies, so order does not matter | `hooks` | First capability that needs one |
-| Commands | Queue applied at the start of a tick, never mid-tick | Phase 1 of the tick | Step 3, without log |
+| Commands | Queue applied at the start of a tick, never mid-tick | Phase 1 of the tick | Interventions step, without log |
 | Log and replay | Numbered commands; seed + commands = same run | Command queue | Future step |
 | Typed-array storage | One column per field instead of objects | Entity storage kept in one module | If measurements require it |
 | Web Worker | Simulation off the main thread | `src/sim` has no DOM; commands are serializable | If measurements require it |
@@ -162,11 +170,12 @@ One addition per step, each judged on screen.
 | Step | Addition | What you will see |
 | --- | --- | --- |
 | 2 | Core | Map with rich and poor areas, food that regrows, dots that move, eat, multiply and die |
-| 3 | Basic interventions and population count | Pause and speed buttons; click to add food or entities; live population |
-| 4 | Entity inspector | Click an entity: energy, genes, scores, current action |
+| 3 | Navigation and time control | Zoom and drag the map without edges; pause, single step, speeds from x0.1 to x10; control bar; empty tool menu |
+| 4 | Entity inspector (first observation tool) | Click an entity: energy, genes, scores, current action |
 | 5 | Gene distributions | Live histograms that shift or split |
 | 6 | Species (measurement) | Colors by species, list with counts |
 | 7 | Attack | Entities biting others, remains that can be eaten |
 | 8 | Flight | Prey moving away from attackers |
 | 9+ | One capability per step (armor, camouflage, poison, ambush, groups, cooperation); order chosen by the user | A new behavior each time |
+| Later | Interventions; place in the order chosen by the user | Click to add food or entities |
 | As needed | Expression gene, replay, advanced diversity measures, optimization | Defined when the step comes |

@@ -10,4 +10,103 @@ body {
   display: block;
   width: 100vw;
   height: 100vh;
+  cursor: grab;
+  touch-action: none;
+}
+
+#world.dragging {
+  cursor: grabbing;
+}
+
+.control-bar,
+.tool-menu {
+  position: fixed;
+  border-radius: 8px;
+  background: rgb(8 14 26 / 78%);
+  color: #e8eef7;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  user-select: none;
+}
+
+.control-bar {
+  bottom: 10px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 6px 10px;
+  transform: translateX(-50%);
+}
+
+.control-bar .speeds {
+  display: flex;
+  gap: 2px;
+}
+
+.control-bar button {
+  padding: 3px 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 6%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.control-bar button:hover:enabled {
+  background: rgb(255 255 255 / 16%);
+}
+
+.control-bar button:disabled {
+  opacity: 40%;
+  cursor: default;
+}
+
+.control-bar button[aria-pressed='true'] {
+  border-color: #7fb2ff;
+  background: rgb(90 150 255 / 35%);
+}
+
+/* Fixed widths: the bar must not move while its numbers change. */
+.control-bar .pause {
+  width: 70px;
+}
+
+.control-bar .status {
+  min-width: 430px;
+  padding-left: 6px;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 480px) {
+  .control-bar .status {
+    min-width: 0;
+  }
+}
+
+.tool-menu {
+  top: 10px;
+  right: 10px;
+  padding: 5px 10px;
+}
+
+.tool-menu summary {
+  cursor: pointer;
+}
+
+.tool-menu .tool-list {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0 3px;
+}
+
+.tool-menu label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
