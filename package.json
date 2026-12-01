@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc && tsc -p src/sim",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "bench": "node src/bench/tickTime.ts"
   },
   "devDependencies": {
     "oxlint": "^1.96.0",

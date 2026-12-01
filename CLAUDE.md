@@ -12,6 +12,7 @@ TypeScript (strict), CSS, Vite, Vitest, Oxlint. No UI framework. **No new depend
 - `npm test`: run the tests once
 - `npm run typecheck`: type-check everything, then `src/sim/` alone without DOM types
 - `npm run lint`: run Oxlint on `src/`
+- `npm run bench`: measure the tick time at 1,000 and 5,000 entities
 - `npm run build`: type-check, then production build into `dist/`
 
 ## Structure
@@ -20,14 +21,16 @@ TypeScript (strict), CSS, Vite, Vitest, Oxlint. No UI framework. **No new depend
 - `src/render/`: Canvas display. Reads the simulation state, never modifies it.
 - `src/ui/`: HTML/CSS panels and controls.
 - `src/main.ts`: wires everything together.
-- `src/sim/config.ts`: the only place for simulation parameters.
+- `src/sim/config.ts`: engine parameters only; mentions no capability.
+- `src/sim/capabilities/`: one file per capability, which declares its own parameters, plus the manifest `index.ts`.
+- `src/bench/`: tick time measurement.
 - `legacy/`: old version, for understanding intent only. Do not edit, import or copy it.
 
 ## Rules
 
 - One step at a time; nothing that was not asked for.
 - Fixed-timestep simulation, independent of display; seeded random generator (no `Math.random`, no wall clock in `src/sim/`).
-- Every simulation parameter lives in the single configuration file, with its unit and justification in a comment.
+- Every engine parameter lives in `src/sim/config.ts`; every capability parameter lives in the file of its capability. Both need their unit and justification in a comment. Adding a capability = one file + one manifest line.
 - All code, comments, UI and commits in English; replies to the user in French.
 - No commit or push unless the user asks.
 - End every task with tests, typecheck and build, and describe what the user should see.

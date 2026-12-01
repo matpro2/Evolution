@@ -53,7 +53,7 @@ The **engine** owns the physical laws: world, time, energy accounts, movement, b
 
 A **capability** is what an entity can perceive, want and do. Rules:
 
-- One capability is one file in `src/sim/capabilities/`, plus one line in the manifest there. The manifest is not part of the engine.
+- One capability is one file in `src/sim/capabilities/`, plus one line in the manifest there. The manifest is not part of the engine. The capability declares its own parameters in its file; `src/sim/config.ts` holds engine parameters only.
 - No capability imports another. They interact only through the world, perceptions and events.
 - The engine iterates over the registry; it never tests for a capability by name.
 - The registry rejects duplicate ids, invalid gene bounds and unknown perceptions at startup.
