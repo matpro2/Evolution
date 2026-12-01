@@ -31,3 +31,10 @@ TypeScript (strict), CSS, Vite, Vitest, Oxlint. No UI framework. **No new depend
 - All code, comments, UI and commits in English; replies to the user in French.
 - No commit or push unless the user asks.
 - End every task with tests, typecheck and build, and describe what the user should see.
+
+## Pace
+
+- Every step produces a result visible on screen that the user can judge (design step 1 is the only exception).
+- The core runs and is displayed from step 2: entities that move, eat, reproduce and die.
+- After that, each step adds ONE thing, visible and testable.
+- No over-engineering: build only what the current step needs. Extension points are described in DESIGN.md, not implemented in advance.
