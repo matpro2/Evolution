@@ -1,0 +1,17 @@
+body {
+    margin: 0;
+    overflow: hidden;
+    background-color: #1e272e;
+}
+
+/* NOUVEAU : On cible uniquement l'ID du jeu */
+#gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: grab;
+}
+
+#gameCanvas:active {
+    cursor: grabbing;
+}

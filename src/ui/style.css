@@ -1,0 +1,13 @@
+/* Page background differs from the canvas background drawn by src/render:
+   a pure black page means the script did not run. */
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+#world {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "ignorePatterns": ["legacy/**", "dist/**"],
+  "overrides": [
+    {
+      "files": ["src/sim/**/*.ts"],
+      "excludeFiles": ["**/*.test.ts"],
+      "rules": {
+        "no-restricted-globals": ["error", "window", "document", "Date", "performance"],
+        "no-restricted-properties": [
+          "error",
+          { "object": "Math", "property": "random", "message": "Use the seeded random generator." }
+        ],
+        "no-restricted-imports": ["error", { "patterns": ["**/render/**", "**/ui/**"] }]
+      }
+    }
+  ]
+}

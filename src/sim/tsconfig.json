@@ -1,0 +1,11 @@
+{
+  // The simulation is type-checked without DOM or ambient types, so any use of
+  // window, document or Canvas in src/sim/ is a compile error.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["."],
+  "exclude": ["**/*.test.ts"]
+}
